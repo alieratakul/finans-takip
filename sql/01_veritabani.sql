@@ -1,11 +1,4 @@
--- =====================================================
--- Kişisel Finans Takip Uygulaması - Veritabanı Yedeği
--- Oluşturulma: 14.12.2026
--- Kullanım: Boş bir "finans_takip" veritabanında
--- Query Tool ile açıp tamamını çalıştırın.
--- =====================================================
 
--- 1) TABLOLAR ----------------------------------------
 
 CREATE TABLE kullanicilar (
     kullanici_id   SERIAL PRIMARY KEY,
@@ -59,7 +52,7 @@ CREATE TABLE hedefler (
     son_tarih      DATE
 );
 
--- 2) VERİLER (ID'ler orijinal veritabanıyla aynı) ---
+
 
 INSERT INTO kullanicilar (kullanici_id, ad, soyad, eposta, kayit_tarihi) VALUES
 (1, 'AHMET', 'YILMAZ', 'AHMET@mail.com', '2026-12-14');
@@ -103,7 +96,7 @@ INSERT INTO hedefler (hedef_id, kullanici_id, hedef_adi, hedef_tutar, biriken_tu
 (1, 1, 'Tatil fonu', 50000, 12000, '2027-06-30'),
 (2, 1, 'Yeni laptop', 40000, 8000, '2027-03-01');
 
--- 3) SAYAÇLARI GÜNCELLE (yeni kayıtlar doğru numaradan devam etsin)
+
 
 SELECT setval('kullanicilar_kullanici_id_seq', (SELECT MAX(kullanici_id) FROM kullanicilar));
 SELECT setval('hesaplar_hesap_id_seq',         (SELECT MAX(hesap_id)     FROM hesaplar));
