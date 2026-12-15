@@ -1,3 +1,10 @@
 .DS_Store
 *.log
 .env
+
+# Python
+venv/
+__pycache__/
+
+# Streamlit gizli ayarlar (veritabani sifresi)
+.streamlit/secrets.toml
