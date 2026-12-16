@@ -1,0 +1,8 @@
+# Streamlit ayarlari
+[client]
+# Sag ustteki "Deploy" butonunu ve gelistirici menusunu gizler
+toolbarMode = "minimal"
+
+[browser]
+# Kullanim istatistigi gonderme
+gatherUsageStats = false
