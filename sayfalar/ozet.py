@@ -181,12 +181,15 @@ if "mesaj" in st.session_state:
     st.success(st.session_state.pop("mesaj"))
 
 # ---------------------------------------------------------------
-# 5) BU AYIN ISLEMLERI
+# 5) BU AYIN ISLEMLERI (secilebilir tablo)
 # ---------------------------------------------------------------
 st.subheader("Bu ayın işlemleri")
 islemler = sorgu(
     """
-    SELECT i.tarih AS "Tarih",
+    SELECT i.islem_id,
+           i.hesap_id,
+           i.kategori_id,
+           i.tarih AS "Tarih",
            h.hesap_adi AS "Hesap",
            k.kategori_adi AS "Kategori",
            k.tur AS "Tür",
@@ -201,8 +204,83 @@ islemler = sorgu(
     """,
     (KULLANICI_ID, secilen_ay),
 )
+
 if islemler.empty:
     st.info("Bu ay işlem yok.")
 else:
-    islemler["Tutar"] = islemler["Tutar"].astype(float).map(tl)
-    st.dataframe(islemler, hide_index=True, width="stretch")
+    gosterim = islemler.copy()
+    gosterim["Tutar"] = gosterim["Tutar"].astype(float).map(tl)
+    gosterim["Açıklama"] = gosterim["Açıklama"].fillna("")  # bos aciklama "None" gorunmesin
+    st.caption("Düzenlemek ya da silmek için tablonun solundaki kutudan bir işlem seç.")
+
+    # Islemden sonra secimi temizlemek icin tablonun anahtarini degistiriyoruz
+    surum = st.session_state.get("tablo_surum", 0)
+    secim = st.dataframe(
+        gosterim,
+        hide_index=True,
+        width="stretch",
+        column_order=["Tarih", "Hesap", "Kategori", "Tür", "Tutar", "Açıklama"],
+        on_select="rerun",
+        selection_mode="single-row",
+        key=f"islem_tablosu_{secilen_ay}_{surum}",
+    )
+
+    # -----------------------------------------------------------
+    # 6) SECILEN ISLEMI DUZENLE / SIL
+    # -----------------------------------------------------------
+    secilen_satirlar = secim["selection"]["rows"]
+    if secilen_satirlar:
+        s = islemler.iloc[secilen_satirlar[0]]
+        islem_id = int(s["islem_id"])
+
+        with st.container(border=True):
+            st.markdown(
+                f"**Seçilen işlem:** {s['Tarih'].strftime('%d.%m.%Y')} · "
+                f"{s['Kategori']} · {tl(s['Tutar'])}"
+            )
+
+            with st.form(f"duzenle_{islem_id}"):
+                d1, d2 = st.columns(2)
+                hesap_idler = list(hesaplar["hesap_id"])
+                yeni_hesap = d1.selectbox(
+                    "Hesap", hesap_idler,
+                    index=hesap_idler.index(s["hesap_id"]),
+                    format_func=lambda x: hesaplar.loc[hesaplar["hesap_id"] == x, "hesap_adi"].iloc[0],
+                )
+                kategori_idler = list(kategoriler["kategori_id"])
+                yeni_kategori = d2.selectbox(
+                    "Kategori", kategori_idler,
+                    index=kategori_idler.index(s["kategori_id"]),
+                    format_func=lambda x: kategori_secenekleri[kategori_idler.index(x)],
+                )
+                yeni_tutar = d1.number_input(
+                    "Tutar (₺)", min_value=0.01, value=float(s["Tutar"]), step=10.0, format="%.2f"
+                )
+                yeni_tarih = d2.date_input("Tarih", value=s["Tarih"], format="DD.MM.YYYY")
+                yeni_aciklama = st.text_input(
+                    "Açıklama (isteğe bağlı)", value=s["Açıklama"] or "", max_chars=200
+                )
+                guncelle = st.form_submit_button("💾 Değişiklikleri kaydet", type="primary")
+
+            if guncelle:
+                calistir(
+                    """UPDATE islemler
+                       SET hesap_id = %s, kategori_id = %s, tutar = %s,
+                           tarih = %s, aciklama = %s
+                       WHERE islem_id = %s""",
+                    (int(yeni_hesap), int(yeni_kategori), yeni_tutar,
+                     yeni_tarih, yeni_aciklama.strip() or None, islem_id),
+                )
+                st.session_state["mesaj"] = "İşlem güncellendi."
+                st.session_state["tablo_surum"] = surum + 1
+                st.rerun()
+
+            # Silme: once onay kutusu isaretlenmeli
+            onay = st.checkbox("Bu işlemi silmek istiyorum (geri alınamaz)", key=f"onay_{islem_id}")
+            if st.button("🗑️ İşlemi sil", disabled=not onay, key=f"sil_{islem_id}"):
+                calistir("DELETE FROM islemler WHERE islem_id = %s", (islem_id,))
+                st.session_state["mesaj"] = (
+                    f"İşlem silindi: {s['Kategori']} - {tl(s['Tutar'])}"
+                )
+                st.session_state["tablo_surum"] = surum + 1
+                st.rerun()
