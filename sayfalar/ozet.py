@@ -135,6 +135,76 @@ else:
     )
 
 # ---------------------------------------------------------------
+# 3b) SON 6 AYIN GELIR-GIDER TRENDI
+# ---------------------------------------------------------------
+st.subheader("Son 6 ay: gelir ve gider")
+trend = sorgu(
+    """
+    SELECT TO_CHAR(ay_basi, 'YYYY-MM') AS ay,
+           COALESCE(SUM(CASE WHEN k.tur = 'gelir' THEN i.tutar END), 0) AS gelir,
+           COALESCE(SUM(CASE WHEN k.tur = 'gider' THEN i.tutar END), 0) AS gider
+    FROM generate_series(
+           (TO_DATE(%s, 'YYYY-MM') - INTERVAL '5 months'),
+           TO_DATE(%s, 'YYYY-MM'),
+           INTERVAL '1 month'
+         ) AS ay_basi
+    LEFT JOIN islemler i
+      ON DATE_TRUNC('month', i.tarih) = ay_basi
+     AND i.hesap_id IN (SELECT hesap_id FROM hesaplar WHERE kullanici_id = %s)
+    LEFT JOIN kategoriler k ON i.kategori_id = k.kategori_id
+    GROUP BY ay_basi
+    ORDER BY ay_basi
+    """,
+    (secilen_ay, secilen_ay, KULLANICI_ID),
+)
+trend["gelir"] = trend["gelir"].astype(float)
+trend["gider"] = trend["gider"].astype(float)
+
+if (trend["gelir"] + trend["gider"]).sum() == 0:
+    st.info("Son 6 ayda işlem yok.")
+else:
+    # Grafik icin "uzun" tabloya ceviriyoruz: her satir bir ay + tur + tutar
+    uzun = trend.melt(id_vars="ay", value_vars=["gelir", "gider"],
+                      var_name="tur", value_name="tutar")
+    uzun["Tür"] = uzun["tur"].map({"gelir": "Gelir", "gider": "Gider"})
+    uzun["etiket"] = uzun["tutar"].map(tl)
+    trend_grafik = (
+        alt.Chart(uzun)
+        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+        .encode(
+            x=alt.X("ay:N", title=None, axis=alt.Axis(labelAngle=0)),
+            xOffset="Tür:N",
+            y=alt.Y(
+                "tutar:Q", title="Tutar (₺)",
+                # 40,000 yerine 40.000 yazsin (Turkce binlik ayraci)
+                axis=alt.Axis(labelExpr="replace(format(datum.value, ',.0f'), /,/g, '.')"),
+            ),
+            color=alt.Color(
+                "Tür:N",
+                scale=alt.Scale(domain=["Gelir", "Gider"], range=["#4caf7d", "#e5675e"]),
+                legend=alt.Legend(orient="top", title=None),
+            ),
+            tooltip=[
+                alt.Tooltip("ay:N", title="Ay"),
+                alt.Tooltip("Tür:N"),
+                alt.Tooltip("etiket:N", title="Tutar"),
+            ],
+        )
+        .properties(height=300)
+    )
+    st.altair_chart(trend_grafik, use_container_width=True)
+
+    # Ortalama ve tasarruf orani
+    aktif = trend[(trend["gelir"] + trend["gider"]) > 0]
+    ort_gelir, ort_gider = aktif["gelir"].mean(), aktif["gider"].mean()
+    t1, t2, t3 = st.columns(3)
+    t1.metric("Aylık ortalama gelir", tl(ort_gelir))
+    t2.metric("Aylık ortalama gider", tl(ort_gider))
+    if ort_gelir > 0:
+        t3.metric("Tasarruf oranı", f"%{(ort_gelir - ort_gider) / ort_gelir * 100:.0f}",
+                  help="Gelirin ne kadarının harcanmadan kaldığı (işlem olan aylara göre)")
+
+# ---------------------------------------------------------------
 # 4) YENI ISLEM EKLEME FORMU
 # ---------------------------------------------------------------
 st.subheader("Yeni işlem ekle")
@@ -211,7 +281,17 @@ else:
     gosterim = islemler.copy()
     gosterim["Tutar"] = gosterim["Tutar"].astype(float).map(tl)
     gosterim["Açıklama"] = gosterim["Açıklama"].fillna("")  # bos aciklama "None" gorunmesin
-    st.caption("Düzenlemek ya da silmek için tablonun solundaki kutudan bir işlem seç.")
+    b1, b2 = st.columns([3, 1])
+    b1.caption("Düzenlemek ya da silmek için tablonun solundaki kutudan bir işlem seç.")
+
+    # CSV olarak indir (utf-8-sig + noktali virgul: Turkce Excel'de duzgun acilir)
+    indirilecek = islemler[["Tarih", "Hesap", "Kategori", "Tür", "Tutar", "Açıklama"]].copy()
+    indirilecek["Tutar"] = indirilecek["Tutar"].astype(float)
+    csv = indirilecek.to_csv(index=False, sep=";", decimal=",", float_format="%.2f").encode("utf-8-sig")
+    b2.download_button(
+        "⬇️ CSV indir", data=csv, file_name=f"islemler_{secilen_ay}.csv",
+        mime="text/csv", use_container_width=True,
+    )
 
     # Islemden sonra secimi temizlemek icin tablonun anahtarini degistiriyoruz
     surum = st.session_state.get("tablo_surum", 0)
