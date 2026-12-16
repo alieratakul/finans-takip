@@ -118,6 +118,7 @@ else:
             "toplam:Q",
             title="Tutar (₺)",
             scale=alt.Scale(domain=[0, kategori_harcama["toplam"].max() * 1.25]),
+            axis=alt.Axis(labelExpr="replace(format(datum.value, ',.0f'), /,/g, '.')"),
         ),
     )
     cubuklar = temel.mark_bar(cornerRadiusEnd=4).encode(
@@ -278,6 +279,54 @@ islemler = sorgu(
 if islemler.empty:
     st.info("Bu ay işlem yok.")
 else:
+    # -----------------------------------------------------------
+    # ARAMA VE FILTRE
+    # -----------------------------------------------------------
+    def kucult(metin):
+        """Turkce harflere uygun kucuk harf: 'İSTANBUL' -> 'istanbul'."""
+        return str(metin).replace("I", "ı").replace("İ", "i").lower()
+
+    a1, a2, a3, a4 = st.columns([2, 1, 1.5, 1.5])
+    aranan = a1.text_input("🔎 Açıklamada ara", placeholder="Örn. market")
+    tur_filtre = a2.selectbox("Tür", ["Hepsi", "Gelir", "Gider"])
+    kategori_filtre = a3.multiselect(
+        "Kategori", sorted(islemler["Kategori"].unique()), placeholder="Hepsi"
+    )
+    hesap_filtre = a4.multiselect(
+        "Hesap", sorted(islemler["Hesap"].unique()), placeholder="Hepsi"
+    )
+
+    # Filtreleri sirayla uyguluyoruz; bos birakilan filtre hicbir seyi elemez
+    filtreli = islemler.copy()
+    if aranan.strip():
+        filtreli = filtreli[
+            filtreli["Açıklama"].fillna("").map(kucult).str.contains(
+                kucult(aranan.strip()), regex=False
+            )
+        ]
+    if tur_filtre != "Hepsi":
+        filtreli = filtreli[filtreli["Tür"] == tur_filtre.lower()]
+    if kategori_filtre:
+        filtreli = filtreli[filtreli["Kategori"].isin(kategori_filtre)]
+    if hesap_filtre:
+        filtreli = filtreli[filtreli["Hesap"].isin(hesap_filtre)]
+    filtreli = filtreli.reset_index(drop=True)
+    # Filtre degisince tablodaki secim sifirlansin diye tablonun anahtarina ekliyoruz
+    filtre_anahtari = f"{aranan}|{tur_filtre}|{','.join(kategori_filtre)}|{','.join(hesap_filtre)}"
+
+    filtre_var = bool(aranan.strip()) or tur_filtre != "Hepsi" or bool(kategori_filtre) or bool(hesap_filtre)
+    if filtre_var:
+        f_gelir = filtreli.loc[filtreli["Tür"] == "gelir", "Tutar"].astype(float).sum()
+        f_gider = filtreli.loc[filtreli["Tür"] == "gider", "Tutar"].astype(float).sum()
+        st.caption(
+            f"{len(filtreli)} / {len(islemler)} işlem gösteriliyor · "
+            f"Gelir: {tl(f_gelir)} · Gider: {tl(f_gider)}"
+        )
+
+if not islemler.empty and filtreli.empty:
+    st.warning("Aramana uyan işlem yok. Filtreleri değiştirmeyi dene.")
+elif not islemler.empty:
+    islemler = filtreli  # tablo, duzenleme ve CSV artik filtrelenmis liste ile calisir
     gosterim = islemler.copy()
     gosterim["Tutar"] = gosterim["Tutar"].astype(float).map(tl)
     gosterim["Açıklama"] = gosterim["Açıklama"].fillna("")  # bos aciklama "None" gorunmesin
@@ -302,7 +351,7 @@ else:
         column_order=["Tarih", "Hesap", "Kategori", "Tür", "Tutar", "Açıklama"],
         on_select="rerun",
         selection_mode="single-row",
-        key=f"islem_tablosu_{secilen_ay}_{surum}",
+        key=f"islem_tablosu_{secilen_ay}_{surum}_{filtre_anahtari}",
     )
 
     # -----------------------------------------------------------
