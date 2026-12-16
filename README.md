@@ -29,13 +29,40 @@ Arnavutköy Belediyesi Bilgi İşlem Müdürlüğü stajı kapsamında hazırlan
 
 ## Arayüz
 
-Streamlit ile hazırlanan web arayüzünde şunlar bulunur:
+Streamlit ile hazırlanan web arayüzü dört sayfadan oluşur. Sol menüden sayfalar arasında geçiş yapılır.
+
+### 📊 Özet
 
 - **Aylık özet:** Seçilen ayın geliri, gideri ve net kalan tutarı
 - **Bütçe durumu:** Kategori bütçelerinin doluluk çubukları ve aşım uyarısı
 - **Kategoriye göre harcama:** Giderlerin grafikle gösterimi
 - **Yeni işlem ekle:** Formdan gelir/gider kaydı girme
-- **Bu ayın işlemleri:** Seçilen aydaki tüm işlemlerin listesi
+- **Bu ayın işlemleri:** Tablodan bir işlem seçilerek düzenlenebilir veya (onay ile) silinebilir
+
+![Özet sayfası](ekran-goruntuleri/ozet.png)
+
+### 🏦 Hesaplarım
+
+- Her hesabın güncel bakiyesi: **açılış bakiyesi + gelirler − giderler**
+- Toplam varlık, toplam borç (ör. kredi kartı) ve net değer
+- Yeni hesap ekleme (banka, nakit, kredi kartı)
+
+![Hesaplarım sayfası](ekran-goruntuleri/hesaplarim.png)
+
+### 🎯 Hedeflerim
+
+- Birikim hedeflerinin ilerleme çubukları ve yüzdeleri
+- Son tarihe kalan gün ve hedefe yetişmek için **aylık biriktirilmesi gereken tutar**
+- Hedefe para ekleme / çıkarma ve yeni hedef oluşturma
+
+![Hedeflerim sayfası](ekran-goruntuleri/hedeflerim.png)
+
+### ⚙️ Ayarlar
+
+- **Kategoriler:** Ekleme, adını değiştirme ve silme (işlemi olan kategori silinemez)
+- **Bütçeler:** Seçilen ay için kategori limitlerini belirleme, önceki ayın bütçesini tek tıkla kopyalama
+
+![Ayarlar sayfası](ekran-goruntuleri/ayarlar.png)
 
 ## Kurulum
 
@@ -66,17 +93,24 @@ Uygulama tarayıcıda `http://localhost:8501` adresinde açılır.
 ```
 finans-takip/
 ├── README.md
-├── app.py                  # Streamlit arayüzü
+├── app.py                  # Ana dosya: sayfa menüsü
 ├── db.py                   # Veritabanı bağlantısı
+├── ortak.py                # Ortak ayarlar ve TL biçimlendirme
 ├── requirements.txt        # Python kütüphaneleri
+├── sayfalar/
+│   ├── ozet.py             # Aylık özet, bütçe, grafik, işlemler
+│   ├── hesaplarim.py       # Hesap bakiyeleri
+│   ├── hedeflerim.py       # Birikim hedefleri
+│   └── ayarlar.py          # Kategori ve bütçe yönetimi
 ├── .streamlit/
 │   └── secrets.example.toml  # Örnek bağlantı ayarları
 ├── sql/
 │   ├── 01_veritabani.sql   # Tablolar ve örnek veriler
 │   └── 02_raporlar.sql     # Rapor sorguları
-└── diyagram/
-    ├── er-diyagrami.png    # ER diyagramı görseli
-    └── er-diyagrami.pgerd  # pgAdmin ERD dosyası
+├── diyagram/
+│   ├── er-diyagrami.png    # ER diyagramı görseli
+│   └── er-diyagrami.pgerd  # pgAdmin ERD dosyası
+└── ekran-goruntuleri/      # README'deki ekran görüntüleri
 ```
 
 ## Kullanılan Teknolojiler
