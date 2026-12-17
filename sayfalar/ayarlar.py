@@ -1,4 +1,4 @@
-"""Ayarlar sayfasi: kategori yonetimi ve aylik butce limitleri."""
+"""Ayarlar sayfasi: kategoriler, aylik butce limitleri, tekrarlayan islemler."""
 from datetime import date
 
 import streamlit as st
@@ -22,7 +22,9 @@ def kategorileri_getir():
         """
         SELECT k.kategori_id, k.kategori_adi, k.tur,
                (SELECT COUNT(*) FROM islemler i WHERE i.kategori_id = k.kategori_id) AS islem_sayisi,
-               (SELECT COUNT(*) FROM butceler b WHERE b.kategori_id = k.kategori_id) AS butce_sayisi
+               (SELECT COUNT(*) FROM butceler b WHERE b.kategori_id = k.kategori_id) AS butce_sayisi,
+               (SELECT COUNT(*) FROM tekrarlayan_islemler t
+                 WHERE t.kategori_id = k.kategori_id) AS tekrar_sayisi
         FROM kategoriler k
         WHERE k.kullanici_id = %s
         ORDER BY k.tur DESC, k.kategori_adi
@@ -32,7 +34,9 @@ def kategorileri_getir():
 
 
 kategoriler = kategorileri_getir()
-sekme_kategori, sekme_butce = st.tabs(["🏷️ Kategoriler", "📅 Bütçeler"])
+sekme_kategori, sekme_butce, sekme_tekrar = st.tabs(
+    ["🏷️ Kategoriler", "📅 Bütçeler", "🔁 Tekrarlayan işlemler"]
+)
 
 # ===============================================================
 # SEKME 1: KATEGORILER
@@ -79,6 +83,11 @@ with sekme_kategori:
                     st.warning(
                         f"Bu kategoride {k.islem_sayisi} işlem var, silinemez. "
                         "Önce işlemleri başka kategoriye taşıman ya da silmen gerekir."
+                    )
+                elif k.tekrar_sayisi > 0:
+                    st.warning(
+                        f"Bu kategoriyi {k.tekrar_sayisi} tekrarlayan işlem kullanıyor, "
+                        "silinemez. Önce 'Tekrarlayan işlemler' sekmesinden onları sil."
                     )
                 else:
                     st.write(f"**{k.kategori_adi}** silinsin mi? Bu geri alınamaz.")
@@ -199,4 +208,103 @@ with sekme_butce:
                 st.session_state["ayar_mesaj"] = (
                     f"{len(onceki)} bütçe kalemi {AY_ADLARI[ay - 1]} {yil} ayına kopyalandı."
                 )
+                st.rerun()
+
+# ===============================================================
+# SEKME 3: TEKRARLAYAN ISLEMLER
+#   Her ay ayni gun tekrar eden islemlerin tanimi (kira, maas...).
+#   Tanimlar burada yapilir; o ayin kayitlari Ozet sayfasindan
+#   tek tikla olusturulur.
+# ===============================================================
+with sekme_tekrar:
+    st.caption(
+        "Kira, maaş, fatura gibi her ay tekrar eden işlemleri burada tanımla. "
+        "Her ay Özet sayfasında bunları tek tıkla ekleyebilirsin."
+    )
+
+    tekrarlar = sorgu(
+        """
+        SELECT t.tekrar_id, t.tutar, t.ayin_gunu, t.aciklama, t.aktif,
+               h.hesap_adi, k.kategori_adi, k.tur
+        FROM tekrarlayan_islemler t
+        JOIN hesaplar h ON t.hesap_id = h.hesap_id
+        JOIN kategoriler k ON t.kategori_id = k.kategori_id
+        WHERE h.kullanici_id = %s
+        ORDER BY t.ayin_gunu, t.tekrar_id
+        """,
+        (KULLANICI_ID,),
+    )
+
+    if tekrarlar.empty:
+        st.info("Henüz tekrarlayan işlem yok. Aşağıdaki formdan ekleyebilirsin.")
+    for t in tekrarlar.itertuples():
+        r1, r2, r3 = st.columns([4, 1.2, 1])
+        isaret = "🔺" if t.tur == "gelir" else "🔻"
+        baslik = f"{isaret} **{t.aciklama or t.kategori_adi}** · {tl(t.tutar)}"
+        if not t.aktif:
+            baslik = f"~~{baslik}~~ (durduruldu)"
+        r1.markdown(baslik)
+        r1.caption(f"Her ayın {t.ayin_gunu}. günü · {t.kategori_adi} · {t.hesap_adi}")
+
+        # Durdur / devam ettir (tanim silinmez, sadece Ozet'te onerilmez)
+        etiket = "⏸️ Durdur" if t.aktif else "▶️ Devam et"
+        if r2.button(etiket, key=f"tekrar_aktif_{t.tekrar_id}", use_container_width=True):
+            calistir(
+                "UPDATE tekrarlayan_islemler SET aktif = NOT aktif WHERE tekrar_id = %s",
+                (int(t.tekrar_id),),
+            )
+            st.rerun()
+
+        with r3.popover("🗑️ Sil", use_container_width=True):
+            st.write("Bu tanım silinsin mi? Daha önce eklenen işlemler silinmez.")
+            if st.button("Evet, sil", key=f"tekrar_sil_{t.tekrar_id}", type="primary"):
+                calistir("DELETE FROM tekrarlayan_islemler WHERE tekrar_id = %s",
+                         (int(t.tekrar_id),))
+                st.session_state["ayar_mesaj"] = "Tekrarlayan işlem silindi."
+                st.rerun()
+
+    st.subheader("Yeni tekrarlayan işlem")
+    hesaplar = sorgu(
+        "SELECT hesap_id, hesap_adi FROM hesaplar WHERE kullanici_id = %s ORDER BY hesap_id",
+        (KULLANICI_ID,),
+    )
+    if hesaplar.empty or kategoriler.empty:
+        st.caption("Önce en az bir hesap ve bir kategori olmalı.")
+    else:
+        hesap_adi_bul = dict(zip(hesaplar["hesap_id"], hesaplar["hesap_adi"]))
+        kategori_etiketi = {
+            r.kategori_id: f"{r.kategori_adi} ({r.tur})" for r in kategoriler.itertuples()
+        }
+        with st.form("tekrar_formu", clear_on_submit=True):
+            y1, y2 = st.columns(2)
+            t_hesap = y1.selectbox("Hesap", list(hesap_adi_bul), format_func=hesap_adi_bul.get)
+            t_kategori = y2.selectbox(
+                "Kategori", list(kategori_etiketi), format_func=kategori_etiketi.get
+            )
+            t_tutar = y1.number_input(
+                "Tutar (₺)", min_value=0.01, value=None, step=100.0, format="%.2f",
+                placeholder="Örn. 12.000,00",
+            )
+            t_gun = y2.number_input(
+                "Ayın kaçıncı günü", min_value=1, max_value=28, value=1, step=1,
+                help="Her ay bu gün tarihli kayıt oluşturulur. "
+                     "Şubat'ta sorun çıkmaması için en fazla 28.",
+            )
+            t_aciklama = st.text_input(
+                "Açıklama (isteğe bağlı)", max_chars=200, placeholder="Örn. Ev kirası"
+            )
+            tekrar_ekle = st.form_submit_button("Ekle")
+
+        if tekrar_ekle:
+            if t_tutar is None:
+                st.error("Lütfen bir tutar girin.")
+            else:
+                calistir(
+                    """INSERT INTO tekrarlayan_islemler
+                           (hesap_id, kategori_id, tutar, ayin_gunu, aciklama)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (int(t_hesap), int(t_kategori), t_tutar, int(t_gun),
+                     t_aciklama.strip() or None),
+                )
+                st.session_state["ayar_mesaj"] = "Tekrarlayan işlem eklendi."
                 st.rerun()

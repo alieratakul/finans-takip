@@ -33,6 +33,65 @@ yil, ay = [int(x) for x in secilen_ay.split("-")]
 # ---------------------------------------------------------------
 st.title(f"Aylık özet: {secilen_ay}")
 
+# ---------------------------------------------------------------
+# 0) BU AY EKLENMEYI BEKLEYEN TEKRARLAYAN ISLEMLER
+#    Aktif tanimlardan, secilen ayda henuz kaydi olusturulmamis olanlar.
+#    Gelecek aylar icin gosterilmez.
+# ---------------------------------------------------------------
+if secilen_ay <= bu_ay:
+    bekleyenler = sorgu(
+        """
+        SELECT t.tekrar_id, t.hesap_id, t.kategori_id, t.tutar, t.ayin_gunu,
+               t.aciklama, h.hesap_adi, k.kategori_adi,
+               -- Ayni hesap, kategori ve tutarla bu ay elle girilmis bir kayit var mi?
+               EXISTS (
+                 SELECT 1 FROM islemler i
+                 WHERE i.hesap_id = t.hesap_id AND i.kategori_id = t.kategori_id
+                   AND i.tutar = t.tutar AND TO_CHAR(i.tarih, 'YYYY-MM') = %s
+               ) AS benzeri_var
+        FROM tekrarlayan_islemler t
+        JOIN hesaplar h ON t.hesap_id = h.hesap_id
+        JOIN kategoriler k ON t.kategori_id = k.kategori_id
+        WHERE h.kullanici_id = %s
+          AND t.aktif
+          AND NOT EXISTS (
+            SELECT 1 FROM islemler i
+            WHERE i.tekrar_id = t.tekrar_id AND TO_CHAR(i.tarih, 'YYYY-MM') = %s
+          )
+        ORDER BY t.ayin_gunu
+        """,
+        (secilen_ay, KULLANICI_ID, secilen_ay),
+    )
+    if not bekleyenler.empty:
+        with st.expander(
+            f"🔁 Bu ay eklenmeyi bekleyen {len(bekleyenler)} tekrarlayan işlem var",
+            expanded=True,
+        ):
+            secilenler = []
+            for b in bekleyenler.itertuples():
+                gun = date(yil, ay, int(b.ayin_gunu))
+                metin = (
+                    f"{gun.strftime('%d.%m.%Y')} · {b.aciklama or b.kategori_adi} · "
+                    f"{b.hesap_adi} · {tl(b.tutar)}"
+                )
+                # Benzer kayit zaten varsa (elle girilmis olabilir) isaretsiz gelsin
+                if st.checkbox(metin, value=not b.benzeri_var, key=f"bekleyen_{secilen_ay}_{b.tekrar_id}"):
+                    secilenler.append((b, gun))
+                if b.benzeri_var:
+                    st.caption("↑ Bu ay aynı tutarda benzer bir kayıt zaten var, iki kez eklememeye dikkat.")
+            if st.button("Seçilenleri ekle", type="primary", disabled=not secilenler):
+                for b, gun in secilenler:
+                    calistir(
+                        """INSERT INTO islemler
+                               (hesap_id, kategori_id, tutar, tarih, aciklama, tekrar_id)
+                           VALUES (%s, %s, %s, %s, %s, %s)""",
+                        (int(b.hesap_id), int(b.kategori_id), b.tutar, gun,
+                         b.aciklama, int(b.tekrar_id)),
+                    )
+                st.session_state["mesaj"] = f"{len(secilenler)} tekrarlayan işlem eklendi."
+                st.rerun()
+
+
 ozet = sorgu(
     """
     SELECT

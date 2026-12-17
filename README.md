@@ -1,10 +1,20 @@
 # Kişisel Finans Takip Uygulaması
 
-PostgreSQL ve Python (Streamlit) ile geliştirilmiş bir kişisel finans takip uygulaması. Kullanıcıların hesaplarını, gelir ve giderlerini, aylık bütçelerini ve birikim hedeflerini takip etmesini sağlar.
+PostgreSQL ve Python (Streamlit) ile geliştirilmiş bir kişisel finans takip uygulaması. Kullanıcıların hesaplarını, gelir ve giderlerini, hesaplar arası para aktarımlarını, her ay tekrar eden ödemelerini, aylık bütçelerini ve birikim hedeflerini takip etmesini sağlar.
 
 Arnavutköy Belediyesi Bilgi İşlem Müdürlüğü stajı kapsamında hazırlanmıştır.
 
-## ER Diyagramı
+## Veritabanı Tasarımı
+
+### Kavramsal model
+
+Sistemdeki varlıklar, aralarındaki ilişkiler ve kardinaliteler. Varlıkların nitelikleri, ilişkilerin açıklamaları ve iş kuralları için: **[docs/kavramsal-model.md](docs/kavramsal-model.md)**
+
+![Kavramsal model](diyagram/kavramsal-model.png)
+
+### ER diyagramı
+
+Kavramsal modelin PostgreSQL tablolarına dönüştürülmüş hâli: tablolar, sütunlar, birincil (PK) ve yabancı (FK) anahtarlar.
 
 ![ER Diyagramı](diyagram/er-diyagrami.png)
 
@@ -16,16 +26,19 @@ Arnavutköy Belediyesi Bilgi İşlem Müdürlüğü stajı kapsamında hazırlan
 | `hesaplar` | Kullanıcının nakit, banka ve kredi kartı hesapları |
 | `kategoriler` | Gelir ve gider kategorileri (Maaş, Market, Kira vb.) |
 | `islemler` | Her bir gelir veya gider kaydı |
+| `transferler` | Kullanıcının kendi hesapları arasındaki para aktarımları (ör. kart borcu ödeme) |
+| `tekrarlayan_islemler` | Her ay tekrar eden işlemlerin tanımı (kira, maaş, fatura) |
 | `butceler` | Kategori bazında aylık harcama limitleri |
 | `hedefler` | Birikim hedefleri (tatil fonu, laptop vb.) |
 
 ## Raporlar
 
-`sql/02_raporlar.sql` dosyasında üç rapor sorgusu bulunur:
+`sql/02_raporlar.sql` dosyasında dört rapor sorgusu bulunur:
 
 1. **Kategoriye göre aylık giderler:** Hangi kategoriye ne kadar harcandığı
 2. **Aylık gelir-gider özeti:** Her ay için gelir, gider ve aradaki fark
 3. **Bütçe durumu:** Her kategoride limit, harcanan, kalan tutar ve bütçenin aşılıp aşılmadığı
+4. **Hesap bakiyeleri:** Gelir, gider ve transferlerle hesaplanan güncel bakiye
 
 ## Arayüz
 
@@ -33,6 +46,7 @@ Streamlit ile hazırlanan web arayüzü dört sayfadan oluşur. Sol menüden say
 
 ### 📊 Özet
 
+- **Tekrarlayan işlemler:** O ay henüz eklenmemiş kira, maaş gibi tekrarlayan işlemler sayfanın üstünde listelenir, seçilenler tek tıkla eklenir
 - **Aylık özet:** Seçilen ayın geliri, gideri ve net kalan tutarı
 - **Bütçe durumu:** Kategori bütçelerinin doluluk çubukları ve aşım uyarısı
 - **Kategoriye göre harcama:** Giderlerin grafikle gösterimi
@@ -41,13 +55,18 @@ Streamlit ile hazırlanan web arayüzü dört sayfadan oluşur. Sol menüden say
 
 ![Özet sayfası](ekran-goruntuleri/ozet.png)
 
+![Bekleyen tekrarlayan işlemler](ekran-goruntuleri/ozet-tekrarlayan.png)
+
 ### 🏦 Hesaplarım
 
-- Her hesabın güncel bakiyesi: **açılış bakiyesi + gelirler − giderler**
+- Her hesabın güncel bakiyesi: **açılış bakiyesi + gelirler − giderler + gelen transferler − giden transferler**
 - Toplam varlık, toplam borç (ör. kredi kartı) ve net değer
+- **Hesaplar arası transfer:** Bir hesaptan diğerine para aktarma (ör. bankadan kredi kartı borcunu ödeme, nakit çekme). Transfer gelir ya da gider sayılmaz, aylık özeti ve bütçeyi etkilemez. Son transferler listelenir ve silinebilir.
 - Yeni hesap ekleme (banka, nakit, kredi kartı)
 
 ![Hesaplarım sayfası](ekran-goruntuleri/hesaplarim.png)
+
+![Hesaplar arası transfer](ekran-goruntuleri/transfer.png)
 
 ### 🎯 Hedeflerim
 
@@ -61,14 +80,19 @@ Streamlit ile hazırlanan web arayüzü dört sayfadan oluşur. Sol menüden say
 
 - **Kategoriler:** Ekleme, adını değiştirme ve silme (işlemi olan kategori silinemez)
 - **Bütçeler:** Seçilen ay için kategori limitlerini belirleme, önceki ayın bütçesini tek tıkla kopyalama
+- **Tekrarlayan işlemler:** Her ay aynı gün tekrar eden işlemleri (kira, maaş, fatura) tanımlama, durdurma/devam ettirme ve silme
 
 ![Ayarlar sayfası](ekran-goruntuleri/ayarlar.png)
+
+![Tekrarlayan işlemler](ekran-goruntuleri/tekrarlayan.png)
 
 ## Kurulum
 
 1. pgAdmin'de `finans_takip` adında boş bir veritabanı oluşturun.
 2. Query Tool ile `sql/01_veritabani.sql` dosyasını açıp çalıştırın. Tablolar ve örnek veriler oluşur.
 3. Raporları görmek için `sql/02_raporlar.sql` dosyasındaki sorguları çalıştırın.
+
+> **Veritabanını daha önce kurduysanız:** `sql/03_guncelleme.sql` dosyasını bir kez çalıştırın. Mevcut verilerinize dokunmadan `transferler` ve `tekrarlayan_islemler` tablolarını ekler.
 
 ### Arayüzü çalıştırma
 
@@ -106,10 +130,16 @@ finans-takip/
 │   └── secrets.example.toml  # Örnek bağlantı ayarları
 ├── sql/
 │   ├── 01_veritabani.sql   # Tablolar ve örnek veriler
-│   └── 02_raporlar.sql     # Rapor sorguları
+│   ├── 02_raporlar.sql     # Rapor sorguları
+│   └── 03_guncelleme.sql   # Eski kurulumlara yeni tabloları ekler
+├── docs/
+│   └── kavramsal-model.md  # Varlıklar, ilişkiler ve iş kuralları
 ├── diyagram/
+│   ├── kavramsal-model.png # Kavramsal model görseli
+│   ├── kavramsal-model.dot # Kavramsal modelin kaynağı (Graphviz)
 │   ├── er-diyagrami.png    # ER diyagramı görseli
-│   └── er-diyagrami.pgerd  # pgAdmin ERD dosyası
+│   ├── er-diyagrami.mmd    # ER diyagramının kaynağı (Mermaid)
+│   └── er-diyagrami.pgerd  # pgAdmin ERD dosyası (ilk sürüm, 6 tablo)
 └── ekran-goruntuleri/      # README'deki ekran görüntüleri
 ```
 
@@ -117,6 +147,7 @@ finans-takip/
 
 - PostgreSQL
 - pgAdmin 4
+- Graphviz ve Mermaid (diyagramlar)
 - Python 3
 - Streamlit, pandas, Altair, psycopg2
 

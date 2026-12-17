@@ -1,0 +1,57 @@
+// Kavramsal model (Chen gosterimi): dikdortgen = varlik, eskenar dortgen = iliski.
+// Yeniden cizmek icin:  dot -Tpng kavramsal-model.dot -o kavramsal-model.png
+graph KM {
+  graph [rankdir=TB, nodesep=0.55, ranksep=0.75, fontname="DejaVu Sans", dpi=150, pad=0.4,
+         label=<<b>Kişisel Finans Takip: Kavramsal Model</b><br/><font point-size="10" color="#666666">▭ varlık · ◇ ilişki · 1 / N = kardinalite · kalın çizgi = zorunlu katılım</font>>,
+         labelloc=t, fontsize=16];
+  node  [fontname="DejaVu Sans", fontsize=11];
+  edge  [fontname="DejaVu Sans", fontsize=11, fontcolor="#b03a2e", color="#555555"];
+
+  node [shape=box, style="filled,rounded", fillcolor="#dbe7f3", color="#2f5d8a", penwidth=1.5, width=1.7, height=0.55];
+  K  [label=<<b>KULLANICI</b>>];
+  H  [label=<<b>HESAP</b>>];
+  KT [label=<<b>KATEGORİ</b>>];
+  T  [label=<<b>TRANSFER</b>>];
+  TI [label=<<b>TEKRARLAYAN<br/>İŞLEM</b>>];
+  I  [label=<<b>İŞLEM</b>>];
+  B  [label=<<b>BÜTÇE</b>>];
+  HD [label=<<b>HEDEF</b>>];
+
+  node [shape=diamond, style=filled, fillcolor="#fdf1d8", color="#b7862b", penwidth=1.2, width=1.5, height=0.8, fontsize=10];
+  r_sahip   [label="sahiptir"];
+  r_tanim   [label="tanımlar"];
+  r_belirle [label="belirler"];
+  r_koyar   [label="koyar"];
+  r_sinif   [label="sınıflandırır"];
+  r_limit   [label="için\nbelirlenir"];
+  r_gonder  [label="gönderir"];
+  r_alir    [label="alır"];
+  r_th      [label="kullanır\n(hesap)"];
+  r_icerir  [label="içerir"];
+  r_tk      [label="kullanır\n(kategori)"];
+  r_uretir  [label="üretir"];
+
+  // Kullanicinin sahip olduklari (bir kullanici -> cok)
+  K -- r_sahip   [headlabel="", taillabel="1"];  r_sahip   -- H  [headlabel="N", penwidth=2.5];
+  K -- r_tanim   [taillabel="1"];                r_tanim   -- KT [headlabel="N", penwidth=2.5];
+  K -- r_belirle [taillabel="1"];                r_belirle -- B  [headlabel="N", penwidth=2.5];
+  K -- r_koyar   [taillabel="1"];                r_koyar   -- HD [headlabel="N", penwidth=2.5];
+
+  // Islem: her islem tam olarak bir hesaba ve bir kategoriye aittir
+  H  -- r_icerir [taillabel="1"];  r_icerir -- I [headlabel="N", penwidth=2.5];
+  KT -- r_sinif  [taillabel="1"];  r_sinif  -- I [headlabel="N", penwidth=2.5];
+  KT -- r_limit  [taillabel="1"];  r_limit  -- B [headlabel="N", penwidth=2.5];
+
+  // Transfer: iki ayri hesap arasinda
+  H -- r_gonder [taillabel="1"];  r_gonder -- T [headlabel="N", penwidth=2.5];
+  H -- r_alir   [taillabel="1"];  r_alir   -- T [headlabel="N", penwidth=2.5];
+
+  // Tekrarlayan islem
+  H  -- r_th [taillabel="1"];  r_th -- TI [headlabel="N", penwidth=2.5];
+  KT -- r_tk [taillabel="1"];  r_tk -- TI [headlabel="N", penwidth=2.5];
+  TI -- r_uretir [taillabel="1"];  r_uretir -- I [headlabel="N"];
+
+  { rank=same; r_sahip; r_tanim; r_belirle; r_koyar; }
+  { rank=same; H; KT; HD; }
+  { rank=same; T; TI; I; B; }
+}

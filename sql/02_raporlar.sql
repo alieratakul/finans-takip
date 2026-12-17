@@ -45,3 +45,20 @@ AND EXTRACT(MONTH FROM i.tarih) = b.ay
 AND EXTRACT(YEAR FROM i.tarih) = b.yil
 GROUP BY k.kategori_adi, b.limit_tutari
 ORDER BY kalan;
+
+-- 4) Hesap bakiyeleri
+--    guncel bakiye = acilis + gelirler - giderler + gelen transfer - giden transfer
+SELECT h.hesap_adi,
+       h.hesap_turu,
+       h.bakiye AS acilis,
+       h.bakiye
+       + (SELECT COALESCE(SUM(CASE WHEN k.tur = 'gelir' THEN i.tutar ELSE -i.tutar END), 0)
+            FROM islemler i
+            JOIN kategoriler k ON i.kategori_id = k.kategori_id
+           WHERE i.hesap_id = h.hesap_id)
+       + (SELECT COALESCE(SUM(t.tutar), 0) FROM transferler t
+           WHERE t.hedef_hesap_id = h.hesap_id)
+       - (SELECT COALESCE(SUM(t.tutar), 0) FROM transferler t
+           WHERE t.kaynak_hesap_id = h.hesap_id) AS guncel_bakiye
+FROM hesaplar h
+ORDER BY h.hesap_id;

@@ -24,13 +24,38 @@ CREATE TABLE kategoriler (
     tur           VARCHAR(10) NOT NULL CHECK (tur IN ('gelir', 'gider'))
 );
 
+-- Hesaplar arasi para aktarimi (or. bankadan kredi kartina borc odeme).
+-- Transfer gelir ya da gider sayilmaz; sadece paranin yerini degistirir.
+CREATE TABLE transferler (
+    transfer_id      SERIAL PRIMARY KEY,
+    kaynak_hesap_id  INT NOT NULL REFERENCES hesaplar(hesap_id),
+    hedef_hesap_id   INT NOT NULL REFERENCES hesaplar(hesap_id),
+    tutar            NUMERIC(12,2) NOT NULL CHECK (tutar > 0),
+    tarih            DATE NOT NULL DEFAULT CURRENT_DATE,
+    aciklama         VARCHAR(200),
+    CHECK (kaynak_hesap_id <> hedef_hesap_id)
+);
+
+-- Her ay tekrar eden islemlerin tanimi (kira, maas, fatura gibi).
+CREATE TABLE tekrarlayan_islemler (
+    tekrar_id    SERIAL PRIMARY KEY,
+    hesap_id     INT NOT NULL REFERENCES hesaplar(hesap_id),
+    kategori_id  INT NOT NULL REFERENCES kategoriler(kategori_id),
+    tutar        NUMERIC(12,2) NOT NULL CHECK (tutar > 0),
+    ayin_gunu    INT NOT NULL CHECK (ayin_gunu BETWEEN 1 AND 28),
+    aciklama     VARCHAR(200),
+    aktif        BOOLEAN NOT NULL DEFAULT TRUE
+);
+
 CREATE TABLE islemler (
     islem_id     SERIAL PRIMARY KEY,
     hesap_id     INT NOT NULL REFERENCES hesaplar(hesap_id),
     kategori_id  INT NOT NULL REFERENCES kategoriler(kategori_id),
     tutar        NUMERIC(12,2) NOT NULL CHECK (tutar > 0),
     tarih        DATE NOT NULL DEFAULT CURRENT_DATE,
-    aciklama     VARCHAR(200)
+    aciklama     VARCHAR(200),
+    -- Islem bir tekrarlayan tanimdan olusturulduysa hangisinden geldigi
+    tekrar_id    INT REFERENCES tekrarlayan_islemler(tekrar_id) ON DELETE SET NULL
 );
 
 CREATE TABLE butceler (
@@ -97,6 +122,17 @@ INSERT INTO hedefler (hedef_id, kullanici_id, hedef_adi, hedef_tutar, biriken_tu
 (2, 1, 'Yeni laptop', 40000, 8000, '2027-03-01');
 
 
+INSERT INTO transferler (transfer_id, kaynak_hesap_id, hedef_hesap_id, tutar, tarih, aciklama) VALUES
+(1, 1, 4, 5050.50, '2026-12-02', 'Kasım kart borcu ödemesi');
+
+INSERT INTO tekrarlayan_islemler (tekrar_id, hesap_id, kategori_id, tutar, ayin_gunu, aciklama) VALUES
+(1, 1, 1, 35000, 1, 'Maaş'),
+(2, 1, 4, 12000, 3, 'Kira');
+
+-- Mevcut maas ve kira kayitlarini tekrarlayan tanimlarina bagla
+UPDATE islemler SET tekrar_id = 1 WHERE islem_id IN (1, 8);
+UPDATE islemler SET tekrar_id = 2 WHERE islem_id IN (2, 9);
+
 
 SELECT setval('kullanicilar_kullanici_id_seq', (SELECT MAX(kullanici_id) FROM kullanicilar));
 SELECT setval('hesaplar_hesap_id_seq',         (SELECT MAX(hesap_id)     FROM hesaplar));
@@ -104,3 +140,5 @@ SELECT setval('kategoriler_kategori_id_seq',   (SELECT MAX(kategori_id)  FROM ka
 SELECT setval('islemler_islem_id_seq',         (SELECT MAX(islem_id)     FROM islemler));
 SELECT setval('butceler_butce_id_seq',         (SELECT MAX(butce_id)     FROM butceler));
 SELECT setval('hedefler_hedef_id_seq',         (SELECT MAX(hedef_id)     FROM hedefler));
+SELECT setval('transferler_transfer_id_seq',   (SELECT MAX(transfer_id)  FROM transferler));
+SELECT setval('tekrarlayan_islemler_tekrar_id_seq', (SELECT MAX(tekrar_id) FROM tekrarlayan_islemler));

@@ -1,0 +1,79 @@
+---
+title: "Kişisel Finans Takip: ER Diyagramı"
+---
+erDiagram
+    kullanicilar ||--o{ hesaplar : "sahiptir"
+    kullanicilar ||--o{ kategoriler : "tanımlar"
+    kullanicilar ||--o{ hedefler : "koyar"
+    kullanicilar ||--o{ butceler : "belirler"
+    kategoriler ||--o{ butceler : "limitlenir"
+    hesaplar ||--o{ islemler : "içerir"
+    kategoriler ||--o{ islemler : "sınıflandırır"
+    hesaplar ||--o{ transferler : "gönderir (kaynak)"
+    hesaplar ||--o{ transferler : "alır (hedef)"
+    hesaplar ||--o{ tekrarlayan_islemler : "kullanılır"
+    kategoriler ||--o{ tekrarlayan_islemler : "kullanılır"
+    tekrarlayan_islemler |o--o{ islemler : "üretir"
+
+    kullanicilar {
+        SERIAL kullanici_id PK
+        VARCHAR ad
+        VARCHAR soyad
+        VARCHAR eposta UK
+        DATE kayit_tarihi
+    }
+    hesaplar {
+        SERIAL hesap_id PK
+        INT kullanici_id FK
+        VARCHAR hesap_adi
+        VARCHAR hesap_turu "nakit, banka, kredi_karti"
+        NUMERIC bakiye "açılış bakiyesi"
+    }
+    kategoriler {
+        SERIAL kategori_id PK
+        INT kullanici_id FK
+        VARCHAR kategori_adi
+        VARCHAR tur "gelir, gider"
+    }
+    islemler {
+        SERIAL islem_id PK
+        INT hesap_id FK
+        INT kategori_id FK
+        NUMERIC tutar "0'dan büyük"
+        DATE tarih
+        VARCHAR aciklama
+        INT tekrar_id FK "boş olabilir"
+    }
+    transferler {
+        SERIAL transfer_id PK
+        INT kaynak_hesap_id FK
+        INT hedef_hesap_id FK
+        NUMERIC tutar "0'dan büyük"
+        DATE tarih
+        VARCHAR aciklama
+    }
+    tekrarlayan_islemler {
+        SERIAL tekrar_id PK
+        INT hesap_id FK
+        INT kategori_id FK
+        NUMERIC tutar "0'dan büyük"
+        INT ayin_gunu "1-28"
+        VARCHAR aciklama
+        BOOLEAN aktif
+    }
+    butceler {
+        SERIAL butce_id PK
+        INT kullanici_id FK
+        INT kategori_id FK
+        INT ay "1-12"
+        INT yil
+        NUMERIC limit_tutari
+    }
+    hedefler {
+        SERIAL hedef_id PK
+        INT kullanici_id FK
+        VARCHAR hedef_adi
+        NUMERIC hedef_tutar
+        NUMERIC biriken_tutar
+        DATE son_tarih
+    }
