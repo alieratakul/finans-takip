@@ -5,7 +5,7 @@ import altair as alt
 import streamlit as st
 
 from db import calistir, sorgu
-from ortak import KULLANICI_ID, tl
+from ortak import KULLANICI_ID, tl, yuzde
 
 # ---------------------------------------------------------------
 # KENAR CUBUGU: ay secimi
@@ -261,7 +261,7 @@ else:
     t1.metric("Aylık ortalama gelir", tl(ort_gelir))
     t2.metric("Aylık ortalama gider", tl(ort_gider))
     if ort_gelir > 0:
-        t3.metric("Tasarruf oranı", f"%{(ort_gelir - ort_gider) / ort_gelir * 100:.0f}",
+        t3.metric("Tasarruf oranı", yuzde((ort_gelir - ort_gider) / ort_gelir),
                   help="Gelirin ne kadarının harcanmadan kaldığı (işlem olan aylara göre)")
 
 # ---------------------------------------------------------------
