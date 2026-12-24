@@ -27,11 +27,16 @@ if bu_ay not in aylar:
 
 secilen_ay = st.sidebar.selectbox("Ay seçin", aylar)
 yil, ay = [int(x) for x in secilen_ay.split("-")]
+if ay == 1:
+    onceki_ay = f"{yil - 1}-12"
+else:
+    onceki_ay = f"{yil}-{ay - 1:02d}"
 
 # ---------------------------------------------------------------
 # 1) AYLIK OZET
 # ---------------------------------------------------------------
 st.title(f"Aylık özet: {secilen_ay}")
+st.caption(f"Karşılaştırılan ay: {onceki_ay}")
 
 # ---------------------------------------------------------------
 # 0) BU AY EKLENMEYI BEKLEYEN TEKRARLAYAN ISLEMLER
@@ -91,26 +96,30 @@ if secilen_ay <= bu_ay:
                 st.session_state["mesaj"] = f"{len(secilenler)} tekrarlayan işlem eklendi."
                 st.rerun()
 
+def ay_toplami(hangi_ay):
+    return sorgu(
+        """
+        SELECT
+        COALESCE(SUM(CASE WHEN k.tur = 'gelir' THEN i.tutar END), 0) AS gelir,
+        COALESCE(SUM(CASE WHEN k.tur = 'gider' THEN i.tutar END), 0) AS gider
+        FROM islemler i
+        JOIN kategoriler k ON i.kategori_id = k.kategori_id
+        JOIN hesaplar h ON i.hesap_id = h.hesap_id
+        WHERE h.kullanici_id = %s
+        AND TO_CHAR(i.tarih, 'YYYY-MM') = %s
+        """,
+        (KULLANICI_ID, hangi_ay),
+    ).iloc[0]
 
-ozet = sorgu(
-    """
-    SELECT
-      COALESCE(SUM(CASE WHEN k.tur = 'gelir' THEN i.tutar END), 0) AS gelir,
-      COALESCE(SUM(CASE WHEN k.tur = 'gider' THEN i.tutar END), 0) AS gider
-    FROM islemler i
-    JOIN kategoriler k ON i.kategori_id = k.kategori_id
-    JOIN hesaplar h ON i.hesap_id = h.hesap_id
-    WHERE h.kullanici_id = %s
-      AND TO_CHAR(i.tarih, 'YYYY-MM') = %s
-    """,
-    (KULLANICI_ID, secilen_ay),
-).iloc[0]
-
+ozet = ay_toplami(secilen_ay)
+onceki = ay_toplami(onceki_ay)
 gelir, gider = float(ozet["gelir"]), float(ozet["gider"])
+onceki_gelir, onceki_gider = float(onceki["gelir"]), float(onceki["gider"])
+
 c1, c2, c3 = st.columns(3)
-c1.metric("Gelir", tl(gelir))
-c2.metric("Gider", tl(gider))
-c3.metric("Net (kalan)", tl(gelir - gider))
+c1.metric("Gelir", tl(gelir), tl(gelir - onceki_gelir))
+c2.metric("Gider", tl(gider), tl(gider - onceki_gider), delta_color="inverse")
+c3.metric("Net (kalan)", tl(gelir - gider), tl((gelir - gider) - (onceki_gelir - onceki_gider)))
 
 # ---------------------------------------------------------------
 # 2) BUTCE DURUMU
