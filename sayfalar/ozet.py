@@ -137,6 +137,8 @@ butceler = sorgu(
 if butceler.empty:
     st.info("Bu ay için tanımlı bütçe yok.")
 else:
+    asilan = 0
+    yaklasan = 0
     for _, satir in butceler.iterrows():
         limit = float(satir["limit_tutari"])
         harcanan = float(satir["harcanan"])
@@ -144,11 +146,14 @@ else:
         etiket = f"**{satir['kategori_adi']}**: {tl(harcanan)} / {tl(limit)}  ({yuzde(oran)})"
         if harcanan > limit:
             st.error(f"⚠️ {etiket}  (bütçe {tl(harcanan - limit)} aşıldı!)")
+            asilan += 1
         elif oran >= 0.8:
             st.warning(f"{etiket}  (limite yaklaştın!)")
+            yaklasan += 1
         else:
             st.write(etiket)
         st.progress(min(oran, 1.0))
+    st.caption(f"{asilan} kategoride limit aşıldı, {yaklasan} kategori limite yaklaştı.")
 
 # ---------------------------------------------------------------
 # 3) KATEGORIYE GORE HARCAMA (grafik)
