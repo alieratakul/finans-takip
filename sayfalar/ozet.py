@@ -117,9 +117,14 @@ gelir, gider = float(ozet["gelir"]), float(ozet["gider"])
 onceki_gelir, onceki_gider = float(onceki["gelir"]), float(onceki["gider"])
 
 c1, c2, c3 = st.columns(3)
-c1.metric("Gelir", tl(gelir), tl(gelir - onceki_gelir))
-c2.metric("Gider", tl(gider), tl(gider - onceki_gider), delta_color="inverse")
-c3.metric("Net (kalan)", tl(gelir - gider), tl((gelir - gider) - (onceki_gelir - onceki_gider)))
+if onceki_gelir == 0 and onceki_gider == 0:
+    c1.metric("Gelir", tl(gelir))
+    c2.metric("Gider", tl(gider))
+    c3.metric("Net (kalan)", tl(gelir-gider))
+else: 
+    c1.metric("Gelir", tl(gelir), tl(gelir - onceki_gelir))
+    c2.metric("Gider", tl(gider), tl(gider - onceki_gider), delta_color="inverse")
+    c3.metric("Net (kalan)", tl(gelir - gider), tl((gelir - gider) - (onceki_gelir - onceki_gider)))
 
 # ---------------------------------------------------------------
 # 2) BUTCE DURUMU
