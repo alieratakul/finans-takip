@@ -141,9 +141,11 @@ else:
         limit = float(satir["limit_tutari"])
         harcanan = float(satir["harcanan"])
         oran = harcanan / limit if limit else 0
-        etiket = f"**{satir['kategori_adi']}**: {tl(harcanan)} / {tl(limit)}"
+        etiket = f"**{satir['kategori_adi']}**: {tl(harcanan)} / {tl(limit)}  ({yuzde(oran)})"
         if harcanan > limit:
             st.error(f"⚠️ {etiket}  (bütçe {tl(harcanan - limit)} aşıldı!)")
+        elif oran >= 0.8:
+            st.warning(f"{etiket}  (limite yaklaştın!)")
         else:
             st.write(etiket)
         st.progress(min(oran, 1.0))
