@@ -90,9 +90,10 @@ Streamlit ile hazırlanan web arayüzü dört sayfadan oluşur. Sol menüden say
 
 1. pgAdmin'de `finans_takip` adında boş bir veritabanı oluşturun.
 2. Query Tool ile `sql/01_veritabani.sql` dosyasını açıp çalıştırın. Tablolar ve örnek veriler oluşur.
-3. Raporları görmek için `sql/02_raporlar.sql` dosyasındaki sorguları çalıştırın.
+3. `sql/04_gorunumler.sql` dosyasını çalıştırın. Uygulamanın kullandığı `hesap_bakiyeleri` görünümünü (VIEW) oluşturur; bu adım atlanırsa Hesaplarım sayfası açılmaz.
+4. Raporları görmek için `sql/02_raporlar.sql` dosyasındaki sorguları çalıştırın.
 
-> **Veritabanını daha önce kurduysanız:** `sql/03_guncelleme.sql` dosyasını bir kez çalıştırın. Mevcut verilerinize dokunmadan `transferler` ve `tekrarlayan_islemler` tablolarını ekler.
+> **Veritabanını daha önce kurduysanız:** önce `sql/03_guncelleme.sql`, ardından `sql/04_gorunumler.sql` dosyasını bir kez çalıştırın. Mevcut verilerinize dokunmadan `transferler` ve `tekrarlayan_islemler` tablolarını ve `hesap_bakiyeleri` görünümünü ekler.
 
 ### Arayüzü çalıştırma
 
@@ -131,7 +132,8 @@ finans-takip/
 ├── sql/
 │   ├── 01_veritabani.sql   # Tablolar ve örnek veriler
 │   ├── 02_raporlar.sql     # Rapor sorguları
-│   └── 03_guncelleme.sql   # Eski kurulumlara yeni tabloları ekler
+│   ├── 03_guncelleme.sql   # Eski kurulumlara yeni tabloları ekler
+│   └── 04_gorunumler.sql   # Görünümler (VIEW): hesap bakiyeleri
 ├── docs/
 │   └── kavramsal-model.md  # Varlıklar, ilişkiler ve iş kuralları
 ├── diyagram/
