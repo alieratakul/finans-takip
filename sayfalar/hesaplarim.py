@@ -19,30 +19,15 @@ if "hesap_mesaj" in st.session_state:
 # 1) HESAPLARIN GUNCEL BAKIYESI
 #    guncel bakiye = acilis bakiyesi + gelirler - giderler
 #                    + gelen transferler - giden transferler
-#    (Her toplam ayri bir alt sorguyla hesaplanir; boylece islem ve
-#     transfer satirlari birbirini cogaltmaz.)
+#    (Hesaplama veritabanindaki hesap_bakiyeleri gorunumunde yapilir.)
 # ---------------------------------------------------------------
 hesaplar = sorgu(
     """
-    SELECT h.hesap_id,
-           h.hesap_adi,
-           h.hesap_turu,
-           h.bakiye AS acilis,
-           (SELECT COALESCE(SUM(i.tutar), 0) FROM islemler i
-             JOIN kategoriler k ON i.kategori_id = k.kategori_id
-             WHERE i.hesap_id = h.hesap_id AND k.tur = 'gelir') AS gelir,
-           (SELECT COALESCE(SUM(i.tutar), 0) FROM islemler i
-             JOIN kategoriler k ON i.kategori_id = k.kategori_id
-             WHERE i.hesap_id = h.hesap_id AND k.tur = 'gider') AS gider,
-           (SELECT COALESCE(SUM(t.tutar), 0) FROM transferler t
-             WHERE t.hedef_hesap_id = h.hesap_id) AS gelen,
-           (SELECT COALESCE(SUM(t.tutar), 0) FROM transferler t
-             WHERE t.kaynak_hesap_id = h.hesap_id) AS giden,
-           (SELECT COUNT(*) FROM islemler i
-             WHERE i.hesap_id = h.hesap_id) AS islem_sayisi
-    FROM hesaplar h
-    WHERE h.kullanici_id = %s
-    ORDER BY h.hesap_id
+    SELECT hesap_id, hesap_adi, hesap_turu, acilis,
+    gelir, gider, gelen, giden, islem_sayisi
+    FROM hesap_bakiyeleri
+    WHERE kullanici_id = %s
+    ORDER BY hesap_id
     """,
     (KULLANICI_ID,),
 )
