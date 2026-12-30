@@ -5,7 +5,7 @@ from datetime import date
 import streamlit as st
 
 from db import calistir, sorgu
-from ortak import KULLANICI_ID, tl
+from ortak import KULLANICI_ID, tl, yuzde
 
 st.title("🎯 Hedeflerim")
 
@@ -37,7 +37,7 @@ else:
     g1, g2, g3 = st.columns(3)
     g1.metric("Toplam hedef", tl(toplam_hedef))
     g2.metric("Biriken", tl(toplam_biriken))
-    g3.metric("Genel ilerleme", f"%{toplam_biriken / toplam_hedef * 100:.0f}")
+    g3.metric("Genel ilerleme", yuzde(toplam_biriken / toplam_hedef ))
 
     st.divider()
 
@@ -51,7 +51,7 @@ else:
 
         with sutunlar[sira % 2].container(border=True):
             st.markdown(f"#### {h.hedef_adi}")
-            st.markdown(f"**{tl(h.biriken_tutar)}** / {tl(h.hedef_tutar)}  (%{oran * 100:.0f})")
+            st.markdown(f"**{tl(h.biriken_tutar)}** / {tl(h.hedef_tutar)}  ({yuzde(oran)})")
             st.progress(oran)
 
             # Son tarih ve aylik ne kadar biriktirmek gerektigi
@@ -101,6 +101,15 @@ else:
                             f"{h.hedef_adi}: {tl(miktar)} {fiil}."
                         )
                         st.rerun()
+            with st.popover("🗑️ Sil"):
+                st.write("Bu hedef kalıcı olarak silinecek.")
+                if st.button("Evet, sil", key=f"sil_{h.hedef_id}"):
+                    calistir(
+                        "DELETE FROM hedefler WHERE hedef_id = %s AND kullanici_id = %s",
+                        (int(h.hedef_id), KULLANICI_ID),
+                    )  
+                    st.session_state["hedef_mesaj"] = f"Hedef silindi: {h.hedef_adi}"
+                    st.rerun()          
 
 # ---------------------------------------------------------------
 # 3) YENI HEDEF FORMU
