@@ -49,7 +49,10 @@ with sekme_kategori:
             st.caption("Bu türde kategori yok.")
         for k in grup.itertuples():
             s1, s2, s3 = st.columns([4, 1, 1])
-            s1.markdown(f"**{k.kategori_adi}**  ·  {k.islem_sayisi} işlem")
+            if k.islem_sayisi > 0:
+                s1.markdown(f"**{k.kategori_adi}** .  {k.islem_sayisi} işlem")
+            else:
+                s1.markdown(f"**{k.kategori_adi}** . henüz işlem yok")    
 
             # Adini degistir
             with s2.popover("✏️ Düzenle", use_container_width=True):
