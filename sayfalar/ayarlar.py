@@ -148,6 +148,7 @@ with sekme_butce:
         (KULLANICI_ID, ay, yil),
     )
     limitler = {int(r.kategori_id): float(r.limit_tutari) for r in mevcut.itertuples()}
+    st.metric("Toplam aylık bütçe", tl(sum(limitler.values())))
 
     if gider_kategorileri.empty:
         st.info("Önce bir gider kategorisi eklemelisin.")
